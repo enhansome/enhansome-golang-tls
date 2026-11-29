@@ -18,10 +18,10 @@
                 "language": "Go",
                 "license": "BSD-3-Clause",
                 "last_commit": "2026-11-27T18:16:26Z",
-                "open_issues": 9972,
+                "open_issues": 9955,
                 "owner": "golang",
                 "repo": "go",
-                "stars": 139829,
+                "stars": 139919,
                 "topics": [
                   "go",
                   "golang",
@@ -58,7 +58,7 @@
             "open_issues": 48,
             "owner": "caddyserver",
             "repo": "certmagic",
-            "stars": 5621,
+            "stars": 5622,
             "topics": [
               "acme",
               "automatic-https",
@@ -88,7 +88,7 @@
             "open_issues": 314,
             "owner": "smallstep",
             "repo": "certificates",
-            "stars": 9116,
+            "stars": 9118,
             "topics": [
               "acme",
               "acme-server",
@@ -122,7 +122,7 @@
             "open_issues": 32,
             "owner": "jsha",
             "repo": "minica",
-            "stars": 3288,
+            "stars": 3289,
             "topics": []
           },
           "first_seen": "2026-11-15T06:18:22.837Z"
@@ -205,7 +205,7 @@
                 "open_issues": 314,
                 "owner": "smallstep",
                 "repo": "certificates",
-                "stars": 9116,
+                "stars": 9118,
                 "topics": [
                   "acme",
                   "acme-server",
@@ -239,7 +239,7 @@
                 "open_issues": 181,
                 "owner": "FiloSottile",
                 "repo": "mkcert",
-                "stars": 59940,
+                "stars": 59947,
                 "topics": [
                   "certificates",
                   "chrome",
@@ -273,7 +273,7 @@
                 "open_issues": 32,
                 "owner": "jsha",
                 "repo": "minica",
-                "stars": 3288,
+                "stars": 3289,
                 "topics": []
               },
               "first_seen": "2026-11-15T06:18:22.837Z"
@@ -297,11 +297,11 @@
                 "id": 37038121,
                 "language": "Go",
                 "license": "MIT",
-                "last_commit": "2026-11-27T22:45:50Z",
-                "open_issues": 98,
+                "last_commit": "2026-11-29T00:01:23Z",
+                "open_issues": 102,
                 "owner": "go-acme",
                 "repo": "lego",
-                "stars": 10061,
+                "stars": 10064,
                 "topics": [
                   "acme",
                   "acme-client",
@@ -333,7 +333,7 @@
                 "open_issues": 48,
                 "owner": "caddyserver",
                 "repo": "certmagic",
-                "stars": 5621,
+                "stars": 5622,
                 "topics": [
                   "acme",
                   "automatic-https",
@@ -447,11 +447,11 @@
                 "id": 23058769,
                 "language": "Python",
                 "license": "AGPL-3.0",
-                "last_commit": "2026-11-22T16:50:15Z",
-                "open_issues": 34,
+                "last_commit": "2026-11-28T20:39:40Z",
+                "open_issues": 28,
                 "owner": "nabla-c0d3",
                 "repo": "sslyze",
-                "stars": 3801,
+                "stars": 3802,
                 "topics": [
                   "heartbleed",
                   "library",
@@ -550,11 +550,11 @@
                 "id": 28972619,
                 "language": "Python",
                 "license": "GPL-2.0",
-                "last_commit": "2026-11-26T05:25:22Z",
+                "last_commit": "2026-11-29T05:00:18Z",
                 "open_issues": 285,
                 "owner": "tlsfuzzer",
                 "repo": "tlsfuzzer",
-                "stars": 640,
+                "stars": 641,
                 "topics": [
                   "automation",
                   "drown",
@@ -964,7 +964,7 @@
     }
   ],
   "metadata": {
-    "last_updated": "2026-11-28T07:38:28.014Z",
+    "last_updated": "2026-11-29T07:14:36.995Z",
     "original_repository_info": {
       "archived": false,
       "description": "Simple Golang HTTPS/TLS Examples",
