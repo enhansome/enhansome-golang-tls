@@ -17,11 +17,11 @@
                 "id": 23096959,
                 "language": "Go",
                 "license": "BSD-3-Clause",
-                "last_commit": "2026-11-27T18:16:26Z",
-                "open_issues": 9970,
+                "last_commit": "2026-12-01T15:54:48Z",
+                "open_issues": 9988,
                 "owner": "golang",
                 "repo": "go",
-                "stars": 139965,
+                "stars": 140022,
                 "topics": [
                   "go",
                   "golang",
@@ -84,11 +84,11 @@
             "id": 155658556,
             "language": "Go",
             "license": "Apache-2.0",
-            "last_commit": "2026-11-26T16:25:00Z",
-            "open_issues": 314,
+            "last_commit": "2026-11-30T15:33:03Z",
+            "open_issues": 317,
             "owner": "smallstep",
             "repo": "certificates",
-            "stars": 9121,
+            "stars": 9125,
             "topics": [
               "acme",
               "acme-server",
@@ -122,7 +122,7 @@
             "open_issues": 32,
             "owner": "jsha",
             "repo": "minica",
-            "stars": 3289,
+            "stars": 3290,
             "topics": []
           },
           "first_seen": "2026-11-15T06:18:22.837Z"
@@ -151,7 +151,7 @@
                 "open_issues": 131,
                 "owner": "chris2511",
                 "repo": "xca",
-                "stars": 2036,
+                "stars": 2039,
                 "topics": [
                   "certificate-authority",
                   "certificates",
@@ -201,11 +201,11 @@
                 "id": 155658556,
                 "language": "Go",
                 "license": "Apache-2.0",
-                "last_commit": "2026-11-26T16:25:00Z",
-                "open_issues": 314,
+                "last_commit": "2026-11-30T15:33:03Z",
+                "open_issues": 317,
                 "owner": "smallstep",
                 "repo": "certificates",
-                "stars": 9121,
+                "stars": 9125,
                 "topics": [
                   "acme",
                   "acme-server",
@@ -239,7 +239,7 @@
                 "open_issues": 182,
                 "owner": "FiloSottile",
                 "repo": "mkcert",
-                "stars": 59959,
+                "stars": 59976,
                 "topics": [
                   "certificates",
                   "chrome",
@@ -273,7 +273,7 @@
                 "open_issues": 32,
                 "owner": "jsha",
                 "repo": "minica",
-                "stars": 3289,
+                "stars": 3290,
                 "topics": []
               },
               "first_seen": "2026-11-15T06:18:22.837Z"
@@ -297,11 +297,11 @@
                 "id": 37038121,
                 "language": "Go",
                 "license": "MIT",
-                "last_commit": "2026-11-30T03:49:03Z",
-                "open_issues": 101,
+                "last_commit": "2026-12-01T14:04:09Z",
+                "open_issues": 103,
                 "owner": "go-acme",
                 "repo": "lego",
-                "stars": 10066,
+                "stars": 10068,
                 "topics": [
                   "acme",
                   "acme-client",
@@ -367,7 +367,7 @@
                 "language": "Go",
                 "license": "Apache-2.0",
                 "last_commit": "2026-11-22T19:11:29Z",
-                "open_issues": 94,
+                "open_issues": 95,
                 "owner": "zmap",
                 "repo": "zlint",
                 "stars": 447,
@@ -448,10 +448,10 @@
                 "language": "Python",
                 "license": "AGPL-3.0",
                 "last_commit": "2026-11-29T08:34:52Z",
-                "open_issues": 21,
+                "open_issues": 22,
                 "owner": "nabla-c0d3",
                 "repo": "sslyze",
-                "stars": 3802,
+                "stars": 3803,
                 "topics": [
                   "heartbleed",
                   "library",
@@ -550,7 +550,7 @@
                 "id": 28972619,
                 "language": "Python",
                 "license": "GPL-2.0",
-                "last_commit": "2026-11-30T07:09:42Z",
+                "last_commit": "2026-12-01T05:17:01Z",
                 "open_issues": 285,
                 "owner": "tlsfuzzer",
                 "repo": "tlsfuzzer",
@@ -596,7 +596,7 @@
                 "open_issues": 59,
                 "owner": "google",
                 "repo": "certificate-transparency-go",
-                "stars": 1212,
+                "stars": 1213,
                 "topics": []
               },
               "first_seen": "2026-08-28T11:18:21.353Z"
@@ -964,7 +964,7 @@
     }
   ],
   "metadata": {
-    "last_updated": "2026-11-30T08:03:37.447Z",
+    "last_updated": "2026-12-01T15:56:57.536Z",
     "original_repository_info": {
       "archived": false,
       "description": "Simple Golang HTTPS/TLS Examples",
