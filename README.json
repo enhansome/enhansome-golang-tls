@@ -17,11 +17,11 @@
                 "id": 23096959,
                 "language": "Go",
                 "license": "BSD-3-Clause",
-                "last_commit": "2026-12-02T21:13:14Z",
-                "open_issues": 9945,
+                "last_commit": "2026-12-31T02:25:52Z",
+                "open_issues": 10452,
                 "owner": "golang",
                 "repo": "go",
-                "stars": 140088,
+                "stars": 138835,
                 "topics": [
                   "go",
                   "golang",
@@ -54,11 +54,11 @@
             "id": 161109499,
             "language": "Go",
             "license": "Apache-2.0",
-            "last_commit": "2026-10-01T19:34:20Z",
-            "open_issues": 48,
+            "last_commit": "2026-12-31T11:08:21Z",
+            "open_issues": 23,
             "owner": "caddyserver",
             "repo": "certmagic",
-            "stars": 5624,
+            "stars": 5637,
             "topics": [
               "acme",
               "automatic-https",
@@ -84,11 +84,11 @@
             "id": 155658556,
             "language": "Go",
             "license": "Apache-2.0",
-            "last_commit": "2026-12-02T12:27:49Z",
-            "open_issues": 312,
+            "last_commit": "2026-12-28T23:37:46Z",
+            "open_issues": 327,
             "owner": "smallstep",
             "repo": "certificates",
-            "stars": 9127,
+            "stars": 9215,
             "topics": [
               "acme",
               "acme-server",
@@ -118,11 +118,11 @@
             "id": 69431946,
             "language": "Go",
             "license": "MIT",
-            "last_commit": "2025-09-03T23:39:33Z",
+            "last_commit": "2026-12-11T02:01:41Z",
             "open_issues": 32,
             "owner": "jsha",
             "repo": "minica",
-            "stars": 3290,
+            "stars": 3292,
             "topics": []
           },
           "first_seen": "2026-11-15T06:18:22.837Z"
@@ -131,7 +131,7 @@
       "title": "Production certificate management"
     },
     {
-      "description": "The list below is intentionally broad. A tool can be useful without being a runtime dependency or a recommendation for every deployment. Status notes were checked on 15 November 2026; upstream release cadence can change, so verify the project's releases, security policy, and supported Go versions before adopting it.",
+      "description": "The list below is intentionally broad. A tool can be useful without being a runtime dependency or a recommendation for every deployment. Status notes were checked on 6 December 2026; upstream release cadence can change, so verify the project's releases, security policy, and supported Go versions before adopting it.",
       "items": [
         {
           "children": [
@@ -147,11 +147,11 @@
                 "id": 649898,
                 "language": "C++",
                 "license": "NOASSERTION",
-                "last_commit": "2026-11-15T15:29:55Z",
-                "open_issues": 131,
+                "last_commit": "2027-01-01T10:40:51Z",
+                "open_issues": 125,
                 "owner": "chris2511",
                 "repo": "xca",
-                "stars": 2039,
+                "stars": 2068,
                 "topics": [
                   "certificate-authority",
                   "certificates",
@@ -181,10 +181,10 @@
                 "language": "Go",
                 "license": "BSD-2-Clause",
                 "last_commit": "2026-11-19T18:39:06Z",
-                "open_issues": 343,
+                "open_issues": 371,
                 "owner": "cloudflare",
                 "repo": "cfssl",
-                "stars": 9527,
+                "stars": 9541,
                 "topics": []
               },
               "first_seen": "2026-08-28T11:18:21.353Z"
@@ -201,11 +201,11 @@
                 "id": 155658556,
                 "language": "Go",
                 "license": "Apache-2.0",
-                "last_commit": "2026-12-02T12:27:49Z",
-                "open_issues": 312,
+                "last_commit": "2026-12-28T23:37:46Z",
+                "open_issues": 327,
                 "owner": "smallstep",
                 "repo": "certificates",
-                "stars": 9127,
+                "stars": 9215,
                 "topics": [
                   "acme",
                   "acme-server",
@@ -236,10 +236,10 @@
                 "language": "Go",
                 "license": "BSD-3-Clause",
                 "last_commit": "2024-08-13T13:37:46Z",
-                "open_issues": 182,
+                "open_issues": 192,
                 "owner": "FiloSottile",
                 "repo": "mkcert",
-                "stars": 59988,
+                "stars": 60114,
                 "topics": [
                   "certificates",
                   "chrome",
@@ -269,11 +269,11 @@
                 "id": 69431946,
                 "language": "Go",
                 "license": "MIT",
-                "last_commit": "2025-09-03T23:39:33Z",
+                "last_commit": "2026-12-11T02:01:41Z",
                 "open_issues": 32,
                 "owner": "jsha",
                 "repo": "minica",
-                "stars": 3290,
+                "stars": 3292,
                 "topics": []
               },
               "first_seen": "2026-11-15T06:18:22.837Z"
@@ -297,11 +297,11 @@
                 "id": 37038121,
                 "language": "Go",
                 "license": "MIT",
-                "last_commit": "2026-12-02T19:19:59Z",
-                "open_issues": 98,
+                "last_commit": "2027-01-01T21:52:54Z",
+                "open_issues": 88,
                 "owner": "go-acme",
                 "repo": "lego",
-                "stars": 10068,
+                "stars": 10143,
                 "topics": [
                   "acme",
                   "acme-client",
@@ -329,11 +329,11 @@
                 "id": 161109499,
                 "language": "Go",
                 "license": "Apache-2.0",
-                "last_commit": "2026-10-01T19:34:20Z",
-                "open_issues": 48,
+                "last_commit": "2026-12-31T11:08:21Z",
+                "open_issues": 23,
                 "owner": "caddyserver",
                 "repo": "certmagic",
-                "stars": 5624,
+                "stars": 5637,
                 "topics": [
                   "acme",
                   "automatic-https",
@@ -366,11 +366,11 @@
                 "id": 75216133,
                 "language": "Go",
                 "license": "Apache-2.0",
-                "last_commit": "2026-11-22T19:11:29Z",
-                "open_issues": 96,
+                "last_commit": "2027-01-01T08:26:27Z",
+                "open_issues": 98,
                 "owner": "zmap",
                 "repo": "zlint",
-                "stars": 448,
+                "stars": 453,
                 "topics": [
                   "linter",
                   "x509"
@@ -447,11 +447,11 @@
                 "id": 23058769,
                 "language": "Python",
                 "license": "AGPL-3.0",
-                "last_commit": "2026-11-29T08:34:52Z",
-                "open_issues": 22,
+                "last_commit": "2026-12-28T22:08:47Z",
+                "open_issues": 14,
                 "owner": "nabla-c0d3",
                 "repo": "sslyze",
-                "stars": 3804,
+                "stars": 3816,
                 "topics": [
                   "heartbleed",
                   "library",
@@ -484,7 +484,7 @@
                 "open_issues": 7,
                 "owner": "iSECPartners",
                 "repo": "sslyze",
-                "stars": 646,
+                "stars": 645,
                 "topics": []
               },
               "first_seen": "2026-08-28T11:18:21.353Z"
@@ -502,10 +502,10 @@
                 "language": "Go",
                 "license": "Apache-2.0",
                 "last_commit": "2024-08-05T18:08:22Z",
-                "open_issues": 294,
+                "open_issues": 299,
                 "owner": "ssllabs",
                 "repo": "ssllabs-scan",
-                "stars": 1770,
+                "stars": 1771,
                 "topics": []
               },
               "first_seen": "2026-08-28T11:18:21.353Z"
@@ -550,11 +550,11 @@
                 "id": 28972619,
                 "language": "Python",
                 "license": "GPL-2.0",
-                "last_commit": "2026-12-02T07:46:26Z",
-                "open_issues": 286,
+                "last_commit": "2026-12-31T03:34:11Z",
+                "open_issues": 288,
                 "owner": "tlsfuzzer",
                 "repo": "tlsfuzzer",
-                "stars": 641,
+                "stars": 639,
                 "topics": [
                   "automation",
                   "drown",
@@ -592,11 +592,11 @@
                 "id": 90636971,
                 "language": "Go",
                 "license": "NOASSERTION",
-                "last_commit": "2026-12-02T12:46:52Z",
+                "last_commit": "2027-01-01T18:21:17Z",
                 "open_issues": 62,
                 "owner": "google",
                 "repo": "certificate-transparency-go",
-                "stars": 1214,
+                "stars": 1227,
                 "topics": []
               },
               "first_seen": "2026-08-28T11:18:21.353Z"
@@ -624,7 +624,7 @@
                 "open_issues": 47,
                 "owner": "Evolix",
                 "repo": "chexpire",
-                "stars": 13,
+                "stars": 14,
                 "topics": [
                   "rails",
                   "shell"
@@ -652,10 +652,10 @@
                 "language": "Go",
                 "license": "MIT",
                 "last_commit": "2026-11-10T13:01:34Z",
-                "open_issues": 0,
+                "open_issues": 2,
                 "owner": "unrolled",
                 "repo": "secure",
-                "stars": 2359,
+                "stars": 2362,
                 "topics": [
                   "go",
                   "golang",
@@ -678,7 +678,7 @@
                 "language": "Objective-C",
                 "license": "MIT",
                 "last_commit": "2026-11-03T18:26:41Z",
-                "open_issues": 2,
+                "open_issues": 3,
                 "owner": "datatheorem",
                 "repo": "TrustKit",
                 "stars": 2146,
@@ -707,7 +707,7 @@
                 "language": "Go",
                 "license": "MIT",
                 "last_commit": "2023-01-22T18:42:18Z",
-                "open_issues": 12,
+                "open_issues": 11,
                 "owner": "valyala",
                 "repo": "tcplisten",
                 "stars": 151,
@@ -759,7 +759,7 @@
                 "open_issues": 53,
                 "owner": "bifurcation",
                 "repo": "mint",
-                "stars": 229,
+                "stars": 230,
                 "topics": []
               },
               "first_seen": "2026-08-28T11:18:21.353Z"
@@ -820,7 +820,7 @@
             "open_issues": 67,
             "owner": "mozilla",
             "repo": "tls-observatory",
-            "stars": 542,
+            "stars": 541,
             "topics": []
           },
           "first_seen": "2026-08-28T11:18:21.353Z"
@@ -891,7 +891,7 @@
             "open_issues": 2,
             "owner": "xeoncross",
             "repo": "secureserver",
-            "stars": 134,
+            "stars": 133,
             "topics": []
           },
           "first_seen": "2026-08-28T11:18:21.353Z"
@@ -964,7 +964,7 @@
     }
   ],
   "metadata": {
-    "last_updated": "2026-12-02T21:26:20.274Z",
+    "last_updated": "2027-01-02T05:59:03.156Z",
     "original_repository_info": {
       "archived": false,
       "description": "Simple Golang HTTPS/TLS Examples",
@@ -972,11 +972,11 @@
       "id": 85368976,
       "language": null,
       "license": "CC0-1.0",
-      "last_commit": "2026-11-15T00:09:34Z",
+      "last_commit": "2026-12-06T06:58:03Z",
       "open_issues": 4,
       "owner": "denji",
       "repo": "golang-tls",
-      "stars": 1328,
+      "stars": 1333,
       "topics": [
         "awesome",
         "go",
@@ -996,7 +996,7 @@
         "tools"
       ]
     },
-    "original_repository_sha": "c53dea998f7966b8f853323c857d3ccbe87a7575",
+    "original_repository_sha": "50bb92f699f842099c51f75180923cb95f1ec46f",
     "enhanced_repository": "enhansome/enhansome-golang-tls",
     "enhanced_repository_description": null,
     "title": "Awesome Go TLS Engineering Guide with stars"

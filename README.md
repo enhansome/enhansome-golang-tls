@@ -8,7 +8,7 @@ from production deployment, explains the trust model behind certificate
 validation, and provides runnable starting points for HTTPS and raw TLS over
 TCP. It also documents operational concerns that are easy to miss in small
 examples: timeouts, graceful shutdown, certificate rotation, SNI, mutual TLS,
-HTTP/2, and compatibility across Go releases.
+HTTP/2, post-quantum key exchange, browser certificate trust-policy changes, and compatibility across Go releases.
 
 The examples target currently supported Go toolchains. Version-specific
 behavior is called out rather than hidden behind a single claim of
@@ -100,16 +100,16 @@ leave cipher-suite and key-exchange selection to the Go implementation.
 
 ### Practical defaults
 
-| Older configuration or assumption                            | Current guidance                                                                                                                                                                      |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Set a hand-picked cipher-suite list for every server         | Leave `CipherSuites` unset unless a specific interoperability or compliance requirement justifies a reviewed override. TLS 1.3 cipher suites are not configurable through this field. |
-| Set `PreferServerCipherSuites`                               | This field is legacy and has no effect.                                                                                                                                               |
-| Hard-code `CurvePreferences`                                 | Leave it unset unless a specific peer or middlebox requires a narrowly scoped compatibility adjustment.                                                                               |
-| Use the certificate Common Name for hostname matching        | Issue certificates with DNS or IP Subject Alternative Names (SANs). Go hostname verification does not use the legacy Common Name fallback.                                            |
-| Enable TLS 1.0 or TLS 1.1 for compatibility                  | Modern Go defaults favor TLS 1.2 or newer. Do not lower the minimum globally to accommodate an obsolete peer.                                                                         |
-| Disable certificate verification to get a connection working | Configure the correct trust roots and expected server name.                                                                                                                           |
-| Use `net.Dial` and then assemble TLS manually                | Use `tls.Dialer.DialContext` or `http.Client` with request contexts.                                                                                                                  |
-| Assume key exchange is always classical                      | Recent Go releases enable hybrid post-quantum key exchanges by default. Test older middleboxes and TLS inspection appliances.                                                         |
+| Older configuration or assumption                            | Current guidance                                                                                                                                                                                                                                                    |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Set a hand-picked cipher-suite list for every server         | Leave `CipherSuites` unset unless a specific interoperability or compliance requirement justifies a reviewed override. TLS 1.3 cipher suites are not configurable through this field.                                                                               |
+| Set `PreferServerCipherSuites`                               | This field is legacy and has no effect.                                                                                                                                                                                                                             |
+| Hard-code `CurvePreferences`                                 | Leave it unset unless a specific peer or middlebox requires a narrowly scoped compatibility adjustment.                                                                                                                                                             |
+| Use the certificate Common Name for hostname matching        | Issue certificates with DNS or IP Subject Alternative Names (SANs). Go hostname verification does not use the legacy Common Name fallback.                                                                                                                          |
+| Enable TLS 1.0 or TLS 1.1 for compatibility                  | Modern Go defaults favor TLS 1.2 or newer. Do not lower the minimum globally to accommodate an obsolete peer.                                                                                                                                                       |
+| Disable certificate verification to get a connection working | Configure the correct trust roots and expected server name.                                                                                                                                                                                                         |
+| Use `net.Dial` and then assemble TLS manually                | Use `tls.Dialer.DialContext` or `http.Client` with request contexts.                                                                                                                                                                                                |
+| Assume key exchange is always classical                      | Go 1.24+ enables `X25519MLKEM768` by default; Go 1.26+ adds `SecP256r1MLKEM768` and `SecP384r1MLKEM1024`. Leave `CurvePreferences` unset unless a reviewed compatibility or policy requirement demands an override. Test middleboxes and TLS inspection appliances. |
 
 An explicit minimum version makes the policy visible:
 
@@ -151,10 +151,119 @@ reading the release notes for the exact toolchain deployed.
 | Go 1.26           | Additional hybrid post-quantum key exchanges became enabled by default.                                                                                                      |
 | Go 1.27           | Compatibility `GODEBUG` switches for several legacy TLS behaviors were removed; ML-DSA TLS 1.3 signatures and additional post-quantum key-exchange support were added.       |
 
-As of 15 November 2026, the latest Go 1.27 patch release is Go 1.27.4
+As of 6 December 2026, the latest Go 1.27 patch release is Go 1.27.4
 (released 10 November 2026). It includes security fixes, including updates to
 `net/http` and other standard-library components. Use the latest patch release
 available for the deployed release line, not merely the initial release tag.
+
+### Post-quantum key exchange in TLS 1.3
+
+The post-quantum transition is no longer only a draft-stage topic. [RFC 10024](https://www.rfc-editor.org/rfc/rfc10024)
+standardizes three **hybrid** TLS 1.3 key-exchange groups. Each combines a
+classical ephemeral Diffie–Hellman exchange with the NIST-standardized
+[ML-KEM](https://csrc.nist.gov/pubs/fips/203/final) key-encapsulation mechanism.
+The hybrid construction is intended to remain secure if at least one of its
+classical or post-quantum components remains secure.
+
+| TLS 1.3 supported group | Classical component | Post-quantum component | Client key-share size | Server key-share size |
+| ----------------------- | ------------------- | ---------------------- | --------------------: | --------------------: |
+| `X25519MLKEM768`        | X25519              | ML-KEM-768             |           1,216 bytes |           1,120 bytes |
+| `SecP256r1MLKEM768`     | NIST P-256          | ML-KEM-768             |           1,249 bytes |           1,153 bytes |
+| `SecP384r1MLKEM1024`    | NIST P-384          | ML-KEM-1024            |           1,665 bytes |           1,665 bytes |
+
+The sizes above are the encoded `key_exchange` shares defined by RFC 10024,
+not the size of the complete TLS record or ClientHello.
+
+Go's defaults have evolved in stages:
+
+* Go 1.24 added `X25519MLKEM768` to the default supported key exchanges.
+* Go 1.26 added `SecP256r1MLKEM768` and `SecP384r1MLKEM1024`.
+* In current Go releases, these groups are considered automatically when
+  `tls.Config.CurvePreferences` is left empty. The peer must also support a
+  compatible hybrid group, and hybrid groups are TLS 1.3-only.
+* `CurvePreferences` is named for historical reasons: it now controls TLS
+  supported groups, including hybrid KEM groups. Setting it explicitly can
+  disable hybrid groups that are not in the list. Its order is not a way to
+  force preference; Go applies its own internal preference order.
+
+**Do not add a `CurvePreferences` list just to prefer X25519.** That can
+accidentally remove hybrid groups or future defaults. Leave it unset unless
+you have a measured interoperability issue, a documented compliance
+requirement, or a deliberate compatibility policy. Environment switches such
+as `GODEBUG=tlsmlkem=0` and `GODEBUG=tlssecpmlkem=0` are diagnostic or
+temporary compatibility controls, not routine production tuning.
+
+In current Go releases, `tls.ConnectionState.CurveID` identifies the
+negotiated key-exchange group, including hybrid groups. Log or measure it
+during controlled testing rather than inferring it from the configuration:
+
+```go
+// For an HTTP client, inspect this after client.Do has completed successfully.
+if resp.TLS != nil {
+    fmt.Printf("TLS key exchange group: %s\n", resp.TLS.CurveID)
+}
+```
+
+The larger hybrid key shares are a real wire-compatibility consideration.
+Test the complete path—client, Go service, ingress, CDN, load balancer, TLS
+inspection appliance, and any middleboxes—for ClientHello size limits,
+fragmentation, handshake latency, and fallback behavior. A connection that
+silently falls back to classical ECDHE is not evidence that a hybrid exchange
+was negotiated.
+
+#### X25519 versus P-256: choose by role and constraints
+
+X25519 and P-256 are both classical elliptic-curve key-agreement mechanisms
+with roughly 128-bit classical security. Neither is post-quantum by itself.
+The meaningful comparison is not a universal winner/loser decision:
+
+* **X25519** is widely deployed and is the IETF-recommended hybrid default in
+  `X25519MLKEM768`. It has a compact 32-byte classical public share and is
+  generally a strong default when there is no policy constraint.
+* **P-256 (`secp256r1`)** remains widely interoperable and is important in
+  environments whose validated cryptographic modules or regulatory profiles
+  require NIST-approved key-establishment mechanisms. Its uncompressed
+  ephemeral public share is 65 bytes.
+* **P-384** is available in `SecP384r1MLKEM1024` for profiles that require a
+  larger classical security margin and the corresponding ML-KEM-1024 group.
+
+The benchmark figures in the Shattered article are not a universal ranking.
+Curve performance depends on CPU instructions, cryptographic library,
+compiler, FIPS mode, and whether the measurement covers an isolated operation,
+a complete TLS handshake, or a hybrid handshake. The cited USENIX ENG25519
+paper evaluates a specially optimized X25519/Ed25519 implementation using
+AVX-512IFMA and reports gains against its own baseline; it is not a
+cross-platform proof that every X25519-based TLS deployment is a fixed
+percentage faster than P-256. Benchmark the actual Go toolchain and hardware
+under the actual policy mode before making a performance decision.
+
+The FIPS distinction also needs care. RFC 10024 explains how the hybrid groups
+can be implemented with FIPS-approved key derivation, but this does **not**
+make every implementation automatically FIPS compliant. In the RFC's
+regulatory discussion, the certified component requirements differ by group:
+for `SecP256r1MLKEM768` and `SecP384r1MLKEM1024`, the ECDH implementation must
+be certified; for `X25519MLKEM768`, the ML-KEM implementation must be certified.
+Verify the exact validated module, certificate, operational mode, and agency
+requirements with your compliance team. A cloud KMS product's list of
+persistent key types is not, by itself, a measure of which ephemeral TLS
+key-exchange groups a Go process can negotiate.
+
+#### Key exchange is not certificate authentication
+
+TLS 1.3 uses separate mechanisms for **server authentication** and **session
+key agreement**:
+
+1. The certificate chain authenticates the server identity. Its leaf and CA
+   certificates contain public keys used for certificate authentication and
+   chain validation.
+2. The negotiated supported group establishes shared session-key material.
+   `X25519MLKEM768`, for example, combines ephemeral X25519 with ML-KEM-768.
+
+Negotiating `X25519MLKEM768` does not require an X25519 certificate, does not
+change the certificate chain, and does not by itself make certificate
+authentication post-quantum. Conversely, changing a CA certificate chain
+does not prove that the TLS handshake negotiated a hybrid key exchange.
+Measure and validate both properties separately.
 
 Primary references:
 
@@ -196,7 +305,7 @@ not a substitute for SANs.
 
 ### Option A: mkcert
 
-[`mkcert`](https://github.com/FiloSottile/mkcert) ⭐ 59,988 | 🐛 182 | 🌐 Go | 📅 2024-08-13 creates a local certificate
+[`mkcert`](https://github.com/FiloSottile/mkcert) ⭐ 60,114 | 🐛 192 | 🌐 Go | 📅 2024-08-13 creates a local certificate
 authority, installs its root certificate in supported local trust stores, and
 issues certificates for development names.
 
@@ -236,7 +345,7 @@ mkdir -p "$out"
 # SANs are mandatory for Go hostname verification; CN=localhost is cosmetic.
 # CA:FALSE and serverAuth make the intended end-entity role explicit.
 openssl req -x509 -new -nodes \
-  -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 \
+  -newkey ec -pkeyopt ec_paramgen_curve:secp384r1 \
   -sha256 -days "$days" \
   -keyout "$out/server.key" \
   -out "$out/server.crt" \
@@ -315,7 +424,8 @@ process rather than treating these development commands as a full PKI system.
 
 ### Key algorithm considerations
 
-* ECDSA P-256 is widely interoperable and efficient for general TLS use.
+* **ECDSA P-384 (`secp384r1`)** is used in this guide's OpenSSL examples. It provides approximately 192-bit classical security strength and avoids the announced Chrome P-256 CA-key migration issue.
+* ECDSA P-256 is widely interoperable and efficient for general TLS use, but distinguish a P-256 **leaf certificate key**, a P-256 **CA certificate key**, and the P-256 **ephemeral key-exchange group**. The Chrome/Edge March 2027 CA policy concerns the second item; see the browser migration section below.
 * RSA remains useful where compatibility requirements demand it. Use a
   currently acceptable key size and signature policy.
 * Ed25519 support depends on the peer ecosystem and policy requirements. Test
@@ -479,6 +589,69 @@ replace it, and the change will be difficult to audit. Install trust anchors
 through the distribution's supported mechanism instead. In containers, inspect
 the trust store **inside the image**; the host's bundle is not automatically
 visible to the container.
+
+### Browser trust-store migration: ECDSA P-256 CA keys
+
+A browser trust-policy change now has a concrete deadline. In a
+[3 December 2026 announcement](https://blog.google/security/keeping-https-connections-safe-in-chrome/),
+the Chrome Security Team said that Chrome intends, from **15 March 2027**, to
+stop trusting Certification Authority (CA) certificates whose public key is
+ECDSA P-256 (`secp256r1`). Sites whose validated certificate path contains
+an affected P-256 CA key are expected to receive a full-page interstitial
+warning in Chrome unless they move to an acceptable replacement chain.
+Microsoft Edge announced the same date and a comparable policy for Edge and
+WebView2 on 4 December 2026. Firefox has described its post-quantum transition
+and its evaluation of moving away from P-256 in the Web PKI, but do not assume
+that Firefox has announced the identical deadline or trust rule.
+
+This is a **CA-certificate trust decision**, not a blanket ban on P-256 in TLS:
+
+* The announced Chrome/Edge condition concerns the public key in a CA
+  certificate in the certificate path—typically an intermediate and/or the
+  root trust anchor. It is not merely a test of the server certificate's
+  issuer-signature algorithm.
+* The site's end-entity (leaf) certificate having an ECDSA P-256 public key is
+  a separate matter. Google and Microsoft also encourage operators to move
+  their own server keys away from P-256, but the published March 2027
+  distrust condition is specifically about CA keys in the chain.
+* The policy does not disable P-256 as a TLS ECDHE group, and it is not
+  satisfied merely by enabling `X25519MLKEM768`. Certificate-chain
+  authentication and ephemeral session-key agreement must be checked
+  independently.
+* A server normally sends its leaf and intermediate certificates, not the
+  root. Inspect the path the browser actually builds and trusts; the root's
+  absence from the TLS `Certificate` message does not make it irrelevant.
+
+**Operator action before 15 March 2027:**
+
+1. Inventory every browser-facing hostname, including alternate names,
+   regional endpoints, CDN edges, and certificates installed by hosting
+   providers.
+2. Inspect the full validated path in Chrome's certificate viewer, including
+   intermediate and root CA certificates. In the certificate details, inspect
+   each CA certificate's Subject Public Key Info. Look for an EC public key
+   on `prime256v1`, `secp256r1`, or P-256.
+3. Ask the CA or hosting provider for a replacement chain that does not rely
+   on an affected P-256 CA key. Reissuing the leaf with a different key alone
+   will not fix a path that still chains to an affected CA.
+4. Separately review the server leaf key algorithm and the TLS 1.3 negotiated
+   key-exchange group. Plan hybrid key exchange where supported, and test the
+   actual client-to-edge and edge-to-origin paths.
+5. Re-test in the affected browser channels after deployment and keep the
+   replacement/rollback plan documented.
+
+`openssl s_client -showcerts` is useful for collecting certificates sent by
+the server, but it usually does not show the root trust anchor selected by a
+browser. Inspect a CA certificate's Subject Public Key Info with:
+
+```sh
+openssl x509 -in intermediate-or-root.pem -noout -text \
+  | grep -E 'Public Key Algorithm|ASN1 OID|NIST CURVE'
+```
+
+Use the browser's validated chain view or provide the intended root and
+intermediates explicitly to a chain-verification tool. Do not conclude that
+a site is unaffected by checking only the leaf certificate.
 
 For current platform instructions, see the [Ubuntu trust-store guide](https://ubuntu.com/server/docs/how-to/security/install-a-root-ca-certificate-in-the-trust-store/), [Red Hat shared system trust-store documentation](https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/10/html/securing_networks/using-shared-system-certificates), and [SUSE trust-store documentation](https://documentation.suse.com/smart/security/html/tls-certificates/index.html).
 
@@ -1317,19 +1490,20 @@ The text of a TLS error is evidence, not a complete diagnosis. Capture the
 client command, destination hostname, destination port, Go version, certificate
 chain, and proxy topology before changing security settings.
 
-| Symptom                                                  | Likely cause                                                                                                                                                  | Diagnostic direction                                                                                               |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `x509: certificate is valid for X, not Y`                | The dialed name does not match a DNS or IP SAN.                                                                                                               | Inspect SANs and the actual dial target.                                                                           |
-| `x509: certificate relies on legacy Common Name field`   | The certificate has no suitable SAN.                                                                                                                          | Reissue it with DNS and/or IP SANs.                                                                                |
-| `x509: certificate signed by unknown authority`          | The client does not trust the issuing CA or the server omitted an intermediate.                                                                               | Inspect the presented chain and configure the correct trust anchor.                                                |
-| `tls: failed to verify certificate`                      | Chain, hostname, time validity, usage, or policy validation failed.                                                                                           | Inspect the nested verification error and certificate fields.                                                      |
-| `tls: first record does not look like a TLS handshake`   | A TLS client reached a plaintext service, or a plaintext client reached a TLS listener.                                                                       | Confirm URL scheme, port, and proxy configuration.                                                                 |
-| Browser reports a certificate warning while `curl` works | The clients may use different trust stores or policies.                                                                                                       | Check the browser trust store and enterprise policy.                                                               |
-| `MOZILLA_PKIX_ERROR_CA_CERT_USED_AS_END_ENTITY`          | A CA certificate was served as the leaf certificate.                                                                                                          | Serve a CA-signed leaf with appropriate server usage.                                                              |
-| `remote error: tls: unknown certificate`                 | The remote peer rejected a certificate, commonly in mTLS or a private-CA setup.                                                                               | Determine which side requested a certificate and inspect that side's trust roots.                                  |
-| HTTP/2 server complains about a required cipher suite    | A custom TLS 1.2 suite list may have excluded an HTTP/2-compatible suite.                                                                                     | Remove the unnecessary override and retest HTTP/2 negotiation.                                                     |
-| `bad record MAC`                                         | Records could not be authenticated; possible causes include protocol mismatch, broken TLS termination, a faulty intermediary, or corrupted/misrouted traffic. | Reproduce directly against each hop and inspect proxy/LB configuration. Do not assume the certificate is at fault. |
-| Works with a DNS name but fails by IP                    | The certificate may have a DNS SAN but no matching IP SAN.                                                                                                    | Use the DNS identity or issue a certificate with the required IP SAN.                                              |
+| Symptom                                                                             | Likely cause                                                                                                                                                  | Diagnostic direction                                                                                                                                                   |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `x509: certificate is valid for X, not Y`                                           | The dialed name does not match a DNS or IP SAN.                                                                                                               | Inspect SANs and the actual dial target.                                                                                                                               |
+| `x509: certificate relies on legacy Common Name field`                              | The certificate has no suitable SAN.                                                                                                                          | Reissue it with DNS and/or IP SANs.                                                                                                                                    |
+| `x509: certificate signed by unknown authority`                                     | The client does not trust the issuing CA or the server omitted an intermediate.                                                                               | Inspect the presented chain and configure the correct trust anchor.                                                                                                    |
+| `tls: failed to verify certificate`                                                 | Chain, hostname, time validity, usage, or policy validation failed.                                                                                           | Inspect the nested verification error and certificate fields.                                                                                                          |
+| `tls: first record does not look like a TLS handshake`                              | A TLS client reached a plaintext service, or a plaintext client reached a TLS listener.                                                                       | Confirm URL scheme, port, and proxy configuration.                                                                                                                     |
+| Browser reports a certificate warning while `curl` works                            | The clients may use different trust stores or policies.                                                                                                       | Check the browser trust store and enterprise policy.                                                                                                                   |
+| `MOZILLA_PKIX_ERROR_CA_CERT_USED_AS_END_ENTITY`                                     | A CA certificate was served as the leaf certificate.                                                                                                          | Serve a CA-signed leaf with appropriate server usage.                                                                                                                  |
+| `remote error: tls: unknown certificate`                                            | The remote peer rejected a certificate, commonly in mTLS or a private-CA setup.                                                                               | Determine which side requested a certificate and inspect that side's trust roots.                                                                                      |
+| HTTP/2 server complains about a required cipher suite                               | A custom TLS 1.2 suite list may have excluded an HTTP/2-compatible suite.                                                                                     | Remove the unnecessary override and retest HTTP/2 negotiation.                                                                                                         |
+| `bad record MAC`                                                                    | Records could not be authenticated; possible causes include protocol mismatch, broken TLS termination, a faulty intermediary, or corrupted/misrouted traffic. | Reproduce directly against each hop and inspect proxy/LB configuration. Do not assume the certificate is at fault.                                                     |
+| TLS 1.3 handshake fails or stalls only through a proxy after enabling hybrid groups | A middlebox may mishandle larger ClientHello/key-share messages, fragmentation, or an unfamiliar supported group.                                             | Inspect the negotiated group and handshake trace at each hop; update the intermediary. Avoid permanently disabling hybrid key exchange without a documented exception. |
+| Works with a DNS name but fails by IP                                               | The certificate may have a DNS SAN but no matching IP SAN.                                                                                                    | Use the DNS identity or issue a certificate with the required IP SAN.                                                                                                  |
 
 ### Inspect the certificate
 
@@ -1398,7 +1572,7 @@ problems:
 
 Sources:
 
-* [Go issue: HTTP/2 and TLS cipher suites](https://github.com/golang/go/issues/34776) ⭐ 140,088 | 🐛 9,945 | 🌐 Go | 📅 2026-12-02
+* [Go issue: HTTP/2 and TLS cipher suites](https://github.com/golang/go/issues/34776) ⭐ 138,835 | 🐛 10,452 | 🌐 Go | 📅 2026-12-31
 * [Original Go TLS Gist and comments](https://gist.github.com/denji/12b3a568f092ab951456)
 * [Project issue: HTTP/2 cipher-suite compatibility](https://github.com/denji/golang-tls/issues/4)
 * [Project issue: certificate trust error](https://github.com/denji/golang-tls/issues/5)
@@ -1434,8 +1608,16 @@ compliance assessment.
   hierarchy.
 * [ ] Do not set `tls.Config.KeyLogWriter` in production. It exports session
   secrets for debugging tools and compromises connection confidentiality.
-* [ ] Test TLS inspection devices and older middleboxes before changing
-  post-quantum key-exchange defaults.
+* [ ] Keep Go's default hybrid TLS 1.3 key exchanges enabled unless a measured
+  interoperability issue or documented policy requires a scoped exception.
+* [ ] Verify the negotiated TLS key-exchange group; do not infer hybrid use from
+  configuration alone.
+* [ ] Test ClientHello/key-share size and fragmentation through CDNs, proxies,
+  load balancers, and TLS inspection devices.
+* [ ] Audit every public certificate path for ECDSA P-256 CA keys and plan any
+  required Chrome/Edge chain replacement before 15 March 2027.
+* [ ] Review the leaf certificate key separately from the CA chain and the
+  ephemeral TLS key-exchange group.
 * [ ] Run vulnerability scanning and update the Go toolchain in a controlled
   release process.
 * [ ] Review FIPS requirements separately; FIPS mode changes the set of
@@ -1503,6 +1685,10 @@ At minimum, test:
 * Shutdown while idle and while connections are active.
 * A client timeout during connection establishment and during I/O.
 * A deployment behind the actual reverse proxy or load balancer.
+* TLS 1.3 hybrid key exchange (`X25519MLKEM768`) with a peer that supports it.
+* Classical fallback with a peer that does not support a hybrid group; verify and record the group actually negotiated.
+* Handshakes through every CDN, ingress, TLS inspection device, and middlebox, including large ClientHello/key-share handling.
+* The browser's validated CA path for every public hostname against the announced 15 March 2027 Chrome/Edge P-256 CA-key policy.
 
 ### Vulnerability scanning
 
@@ -1530,9 +1716,9 @@ solve different problems; they are not interchangeable.
 | Requirement                           | Tools and approaches                                                                               |
 | ------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | ACME issuance inside a Go application | [`autocert`](https://pkg.go.dev/golang.org/x/crypto/acme/autocert)                                 |
-| Certificate automation and storage    | [`CertMagic`](https://github.com/caddyserver/certmagic) ⭐ 5,624 \| 🐛 48 \| 🌐 Go \| 📅 2026-10-01 |
-| Private ACME-compatible CA            | [`step-ca`](https://github.com/smallstep/certificates) ⭐ 9,127 \| 🐛 312 \| 🌐 Go \| 📅 2026-12-02 |
-| Minimal local CA for tests            | [`minica`](https://github.com/jsha/minica) ⭐ 3,290 \| 🐛 32 \| 🌐 Go \| 📅 2025-09-03              |
+| Certificate automation and storage    | [`CertMagic`](https://github.com/caddyserver/certmagic) ⭐ 5,637 \| 🐛 23 \| 🌐 Go \| 📅 2026-12-31 |
+| Private ACME-compatible CA            | [`step-ca`](https://github.com/smallstep/certificates) ⭐ 9,215 \| 🐛 327 \| 🌐 Go \| 📅 2026-12-28 |
+| Minimal local CA for tests            | [`minica`](https://github.com/jsha/minica) ⭐ 3,292 \| 🐛 32 \| 🌐 Go \| 📅 2026-12-11              |
 | TLS terminated outside the Go process | Reverse proxy, ingress controller, or load balancer with an explicit backend trust policy          |
 
 For public ACME issuance, understand the challenge type:
@@ -1553,9 +1739,21 @@ followed by validation, deployment, reload, and monitoring.
 
 The list below is intentionally broad. A tool can be useful without being a
 runtime dependency or a recommendation for every deployment. Status notes were
-checked on 15 November 2026; upstream release cadence can change, so verify the
+checked on 6 December 2026; upstream release cadence can change, so verify the
 project's releases, security policy, and supported Go versions before adopting
 it.
+
+### Post-quantum TLS and browser trust-policy migration
+
+* [RFC 10024 — Post-Quantum Traditional (PQ/T) Hybrid Key Agreement Mechanisms for TLS 1.3](https://www.rfc-editor.org/rfc/rfc10024) — standards-track definition of `X25519MLKEM768`, `SecP256r1MLKEM768`, and `SecP384r1MLKEM1024`.
+* [NIST FIPS 203 — Module-Lattice-Based Key-Encapsulation Mechanism Standard](https://csrc.nist.gov/pubs/fips/203/final) — ML-KEM specification used by the hybrid groups.
+* [Go `crypto/tls` source and package documentation](https://pkg.go.dev/crypto/tls) — check the current `CurvePreferences`, hybrid group defaults, and `ConnectionState.CurveID` behavior for the exact Go release you deploy.
+* [Google Chrome Security Team: Keeping HTTPS Connections Safe in Chrome](https://blog.google/security/keeping-https-connections-safe-in-chrome/) (3 December 2026) — primary source for Chrome's planned 15 March 2027 P-256 CA-key distrust policy and recommendation to adopt hybrid ML-KEM key agreement.
+* [Microsoft Edge Team: Post-quantum certificate changes coming to Microsoft Edge](https://blogs.windows.com/msedgedev/2026/12/04/post-quantum-certificate-changes-coming-to-microsoft-edge/) (4 December 2026) — Edge and WebView2 policy announcement.
+* [Mozilla: Accelerating Mozilla's post-quantum cryptography transition](https://blog.mozilla.org/en/mozilla/post-quantum-transition/) (December 2026) — Firefox key-share direction and post-quantum authentication roadmap.
+* [USENIX Security 2024: ENG25519 — Faster TLS 1.3 handshake using optimized X25519 and Ed25519](https://www.usenix.org/conference/usenixsecurity24/presentation/zhang-jipeng) — peer-reviewed performance work on a specific AVX-512IFMA-optimized implementation; do not treat its gains as a general X25519-versus-P-256 benchmark.
+* [Shattered: X25519 vs P-256 — 2 IETF Hybrid PQC Groups Compared (2026)](https://shattered.io/x25519-vs-p-256-2026/) — useful engineering comparison and benchmark roundup. Treat its performance claims as workload-specific secondary analysis and verify protocol, FIPS, and browser-policy statements against RFC 10024, NIST, Go, and browser primary sources.
+* [The Decoder: Google is forcing websites to upgrade their encryption by March 2027](https://the-decoder.com/google-is-forcing-websites-to-upgrade-their-encryption-by-march-2027-or-face-full-screen-chrome-warnings/) (4 December 2026) — news summary of Google's announcement; use Google's primary notice above for the exact policy language.
 
 ### Go APIs, standards and protocol references
 
@@ -1576,25 +1774,25 @@ it.
 
 | Tool                                                                                                                                             | Classification and when it is useful                                                                                                                                                                                                                                                                   |
 | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [XCA](https://github.com/chris2511/xca) ⭐ 2,039 \| 🐛 131 \| 🌐 C++ \| 📅 2026-11-15 ([downloads](https://hohnstaedt.de/xca/index.php/download)) | **Desktop X.509/PKI manager.** Manage keys, CSRs, certificates, templates, CRLs and a small CA through a GUI. Useful when a person needs to inspect or author certificate material without building a CA workflow by hand. Not an ACME automation service. The upstream download page lists XCA 2.9.0. |
-| [CFSSL](https://github.com/cloudflare/cfssl) ⭐ 9,527 \| 🐛 343 \| 🌐 Go \| 📅 2026-11-19                                                         | **PKI/TLS toolkit.** CLI and HTTP API for signing, verifying, bundling and inspecting certificates. Restored from the original list; it is actively releasing (v1.7.1 was published in October 2026) and the current repository states Go 1.27+ is required to build.                                  |
-| [Smallstep `step-ca`](https://github.com/smallstep/certificates) ⭐ 9,127 \| 🐛 312 \| 🌐 Go \| 📅 2026-12-02                                     | **Private CA service.** Useful for internal PKI, ACME-compatible issuance and managed identities.                                                                                                                                                                                                      |
+| [XCA](https://github.com/chris2511/xca) ⭐ 2,068 \| 🐛 125 \| 🌐 C++ \| 📅 2027-01-01 ([downloads](https://hohnstaedt.de/xca/index.php/download)) | **Desktop X.509/PKI manager.** Manage keys, CSRs, certificates, templates, CRLs and a small CA through a GUI. Useful when a person needs to inspect or author certificate material without building a CA workflow by hand. Not an ACME automation service. The upstream download page lists XCA 2.9.0. |
+| [CFSSL](https://github.com/cloudflare/cfssl) ⭐ 9,541 \| 🐛 371 \| 🌐 Go \| 📅 2026-11-19                                                         | **PKI/TLS toolkit.** CLI and HTTP API for signing, verifying, bundling and inspecting certificates. Restored from the original list; it is actively releasing (v1.7.1 was published in October 2026) and the current repository states Go 1.27+ is required to build.                                  |
+| [Smallstep `step-ca`](https://github.com/smallstep/certificates) ⭐ 9,215 \| 🐛 327 \| 🌐 Go \| 📅 2026-12-28                                     | **Private CA service.** Useful for internal PKI, ACME-compatible issuance and managed identities.                                                                                                                                                                                                      |
 | [HashiCorp Vault PKI](https://developer.hashicorp.com/vault/docs/secrets/pki)                                                                    | **Secrets-manager-backed CA.** Issue short-lived dynamic certificates under Vault authentication and authorization policy.                                                                                                                                                                             |
-| [`mkcert`](https://github.com/FiloSottile/mkcert) ⭐ 59,988 \| 🐛 182 \| 🌐 Go \| 📅 2024-08-13                                                   | **Local development CA.** Convenient trusted certificates for developer workstations; do not distribute its CA private key.                                                                                                                                                                            |
-| [`minica`](https://github.com/jsha/minica) ⭐ 3,290 \| 🐛 32 \| 🌐 Go \| 📅 2025-09-03                                                            | **Minimal local CA.** Useful for tests and simple local certificate chains, not a complete production PKI.                                                                                                                                                                                             |
+| [`mkcert`](https://github.com/FiloSottile/mkcert) ⭐ 60,114 \| 🐛 192 \| 🌐 Go \| 📅 2024-08-13                                                   | **Local development CA.** Convenient trusted certificates for developer workstations; do not distribute its CA private key.                                                                                                                                                                            |
+| [`minica`](https://github.com/jsha/minica) ⭐ 3,292 \| 🐛 32 \| 🌐 Go \| 📅 2026-12-11                                                            | **Minimal local CA.** Useful for tests and simple local certificate chains, not a complete production PKI.                                                                                                                                                                                             |
 | [OpenSSL documentation](https://docs.openssl.org/)                                                                                               | **Low-level certificate and key utility.** `req`, `x509`, `verify`, `s_client` and related commands are useful for controlled issuance and diagnosis.                                                                                                                                                  |
 
 ### ACME, renewal and deployment automation
 
-* [`lego`](https://github.com/go-acme/lego) ⭐ 10,068 | 🐛 98 | 🌐 Go | 📅 2026-12-02 — maintained Go ACME client/library with broad DNS-provider support; useful outside a Go application as well.
-* [`CertMagic`](https://github.com/caddyserver/certmagic) ⭐ 5,624 | 🐛 48 | 🌐 Go | 📅 2026-10-01 — certificate automation library with storage, renewal and distributed coordination capabilities.
+* [`lego`](https://github.com/go-acme/lego) ⭐ 10,143 | 🐛 88 | 🌐 Go | 📅 2027-01-01 — maintained Go ACME client/library with broad DNS-provider support; useful outside a Go application as well.
+* [`CertMagic`](https://github.com/caddyserver/certmagic) ⭐ 5,637 | 🐛 23 | 🌐 Go | 📅 2026-12-31 — certificate automation library with storage, renewal and distributed coordination capabilities.
 * [`autocert`](https://pkg.go.dev/golang.org/x/crypto/acme/autocert) — ACME integration for Go HTTP services. Review its storage, challenge reachability, host policy and renewal behavior before deployment.
 * [cert-manager](https://cert-manager.io/docs/) — Kubernetes certificate lifecycle controller; relevant when Kubernetes owns workload certificate reconciliation.
 * [Let's Encrypt documentation](https://letsencrypt.org/docs/) — challenge types, rate limits and production/staging environments.
 
 ### Certificate inspection, linting and policy validation
 
-* [`zlint`](https://github.com/zmap/zlint) ⭐ 448 | 🐛 96 | 🌐 Go | 📅 2026-11-22 — actively maintained X.509 certificate linter for RFC, CA/Browser Forum and other PKI requirements; v3.7.2 was released in September 2026. It checks certificate profile conformance, not whether a deployment's trust model is correct.
+* [`zlint`](https://github.com/zmap/zlint) ⭐ 453 | 🐛 98 | 🌐 Go | 📅 2027-01-01 — actively maintained X.509 certificate linter for RFC, CA/Browser Forum and other PKI requirements; v3.7.2 was released in September 2026. It checks certificate profile conformance, not whether a deployment's trust model is correct.
 * [`gocertifi`](https://github.com/certifi/gocertifi) ⭐ 215 | 🐛 6 | 🌐 Go | 📅 2023-06-07 — embedded Mozilla-derived root bundle for environments where Go cannot find an appropriate system bundle or a pinned CA set is a deliberate requirement. **Do not add it by default**: an embedded root set needs an explicit update and rollout policy.
 * [`certlint`](https://github.com/globalsign/certlint) ⚠️ Archived — **archived** GlobalSign certificate-linting project. Retained as historical context; prefer ZLint for a maintained linter. The upstream repository is archived.
 * [`openssl x509`](https://docs.openssl.org/master/man1/openssl-x509/) and [`openssl verify`](https://docs.openssl.org/master/man1/openssl-verification-options/) — inspect fields and verify chains locally.
@@ -1604,31 +1802,31 @@ it.
 | Tool                                                                                                                                   | Best use                                                                                    | Status / caveat                                                                                                                                                                                          |
 | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`testssl.sh`](https://testssl.sh/)                                                                                                    | Broad TLS protocol, cipher, certificate and server-option inspection from the command line. | A useful first-pass scanner; still validate findings against the target's intended policy.                                                                                                               |
-| [SSLyze](https://github.com/nabla-c0d3/sslyze) ⭐ 3,804 \| 🐛 22 \| 🌐 Python \| 📅 2026-11-29                                          | Scriptable TLS configuration and certificate analysis.                                      | Use this active upstream repository; the old [`iSECPartners/sslyze`](https://github.com/iSECPartners/sslyze) ⭐ 646 \| 🐛 7 \| 🌐 Python \| 📅 2015-08-27 repository explicitly points development to it. |
+| [SSLyze](https://github.com/nabla-c0d3/sslyze) ⭐ 3,816 \| 🐛 14 \| 🌐 Python \| 📅 2026-12-28                                          | Scriptable TLS configuration and certificate analysis.                                      | Use this active upstream repository; the old [`iSECPartners/sslyze`](https://github.com/iSECPartners/sslyze) ⭐ 645 \| 🐛 7 \| 🌐 Python \| 📅 2015-08-27 repository explicitly points development to it. |
 | [Qualys SSL Labs](https://www.ssllabs.com/ssltest/)                                                                                    | External assessment of a publicly reachable TLS endpoint.                                   | Public service; results are a point-in-time observation, not a complete security audit. Review its terms before bulk use.                                                                                |
-| [`ssllabs-scan`](https://github.com/ssllabs/ssllabs-scan) ⭐ 1,770 \| 🐛 294 \| 🌐 Go \| 📅 2024-08-05                                  | CLI client for automating the SSL Labs API.                                                 | Supplementary automation; repository activity is less frequent than the scanners above, so verify API and client compatibility before depending on it.                                                   |
+| [`ssllabs-scan`](https://github.com/ssllabs/ssllabs-scan) ⭐ 1,771 \| 🐛 299 \| 🌐 Go \| 📅 2024-08-05                                  | CLI client for automating the SSL Labs API.                                                 | Supplementary automation; repository activity is less frequent than the scanners above, so verify API and client compatibility before depending on it.                                                   |
 | [Mozilla SSL Configuration Generator](https://ssl-config.mozilla.org/)                                                                 | Reference profiles for supported TLS terminators such as NGINX, Apache and HAProxy.         | It is not a generator for Go `tls.Config`; translate the policy rather than copying cipher lists into Go.                                                                                                |
 | [`badssl.com`](https://badssl.com/)                                                                                                    | Test client behavior against deliberately broken certificates and TLS configurations.       | Excellent integration-test target; do not send sensitive data to test endpoints.                                                                                                                         |
 | [`genkiroid/cert`](https://github.com/genkiroid/cert) ⭐ 240 \| 🐛 1 \| 🌐 Go \| 📅 2023-04-22                                          | Go CLI to inspect a remote TLS certificate, SANs, issuer, validity and chain details.       | Latest GitHub release shown is 1.0.0 (April 2023). It exposes a `-k`/`-skip-verify` option; do not use that option when checking the validity of a peer.                                                 |
-| [`tlsfuzzer`](https://github.com/tlsfuzzer/tlsfuzzer) ⭐ 641 \| 🐛 286 \| 🌐 Python \| 📅 2026-12-02                                    | TLS protocol conformance, negative testing and fuzzing.                                     | Active project; this is a test harness, not an endpoint hardening scanner. Use in controlled test environments.                                                                                          |
-| [Google Certificate Transparency Go](https://github.com/google/certificate-transparency-go) ⭐ 1,214 \| 🐛 62 \| 🌐 Go \| 📅 2026-12-02 | CT log, monitor and ecosystem components.                                                   | Specialist Go code for CT systems; not needed for ordinary TLS client/server setup.                                                                                                                      |
+| [`tlsfuzzer`](https://github.com/tlsfuzzer/tlsfuzzer) ⭐ 639 \| 🐛 288 \| 🌐 Python \| 📅 2026-12-31                                    | TLS protocol conformance, negative testing and fuzzing.                                     | Active project; this is a test harness, not an endpoint hardening scanner. Use in controlled test environments.                                                                                          |
+| [Google Certificate Transparency Go](https://github.com/google/certificate-transparency-go) ⭐ 1,227 \| 🐛 62 \| 🌐 Go \| 📅 2027-01-01 | CT log, monitor and ecosystem components.                                                   | Specialist Go code for CT systems; not needed for ordinary TLS client/server setup.                                                                                                                      |
 
 ### Certificate expiry and operational monitoring
 
-* [`chexpire`](https://github.com/Evolix/chexpire) ⭐ 13 | 🐛 47 | 🌐 Ruby | 📅 2023-03-09 — self-hosted web application for domain and TLS-certificate expiry checks. Useful when a dashboard and notification workflow are desired; review deployment and maintenance requirements.
+* [`chexpire`](https://github.com/Evolix/chexpire) ⭐ 14 | 🐛 47 | 🌐 Ruby | 📅 2023-03-09 — self-hosted web application for domain and TLS-certificate expiry checks. Useful when a dashboard and notification workflow are desired; review deployment and maintenance requirements.
 
 ### Go networking and HTTP security helpers
 
-* [`unrolled/secure`](https://github.com/unrolled/secure) ⭐ 2,359 | 🐛 0 | 🌐 Go | 📅 2026-11-10 — `net/http` middleware for host checks, HTTPS redirects and security headers. It is adjacent to TLS: it does not configure the TLS handshake or replace correct proxy trust.
-* [TrustKit](https://github.com/datatheorem/TrustKit) ⭐ 2,146 | 🐛 2 | 🌐 Objective-C | 📅 2026-11-03 — certificate/public-key pinning for Apple-platform client applications. **Not a Go server library.** Pinning creates an outage risk when keys rotate; use only with a documented threat model, backup pins and a recovery channel.
-* [`tcplisten`](https://github.com/valyala/tcplisten) ⭐ 151 | 🐛 12 | 🌐 Go | 📅 2023-01-22 — specialised `net.Listener` options such as `SO_REUSEPORT` and `TCP_DEFER_ACCEPT`. This is a performance/networking concern, not a TLS requirement. The repository has had a long release gap; benchmark and check OS-specific behavior before adding it.
+* [`unrolled/secure`](https://github.com/unrolled/secure) ⭐ 2,362 | 🐛 2 | 🌐 Go | 📅 2026-11-10 — `net/http` middleware for host checks, HTTPS redirects and security headers. It is adjacent to TLS: it does not configure the TLS handshake or replace correct proxy trust.
+* [TrustKit](https://github.com/datatheorem/TrustKit) ⭐ 2,146 | 🐛 3 | 🌐 Objective-C | 📅 2026-11-03 — certificate/public-key pinning for Apple-platform client applications. **Not a Go server library.** Pinning creates an outage risk when keys rotate; use only with a documented threat model, backup pins and a recovery channel.
+* [`tcplisten`](https://github.com/valyala/tcplisten) ⭐ 151 | 🐛 11 | 🌐 Go | 📅 2023-01-22 — specialised `net.Listener` options such as `SO_REUSEPORT` and `TCP_DEFER_ACCEPT`. This is a performance/networking concern, not a TLS requirement. The repository has had a long release gap; benchmark and check OS-specific behavior before adding it.
 
 ### Learning projects and alternative TLS implementations
 
 These projects are useful for reading protocol code or studying implementation trade-offs. They are **not drop-in replacements** for Go's standard `crypto/tls` in production:
 
 * [`cloudflare/tls-tris`](https://github.com/cloudflare/tls-tris) ⭐ 299 | 🐛 37 | 🌐 Go | 📅 2026-04-24 — experimental `crypto/tls` fork. Its README says the API is unstable and documentation is not guaranteed. Keep for research/history, not application dependencies.
-* [`bifurcation/mint`](https://github.com/bifurcation/mint) ⭐ 229 | 🐛 53 | 🌐 Go | 📅 2023-12-18 — explicitly a learning-oriented minimal TLS 1.3 implementation; its own description warns that software engineering and compatibility are not its primary goals.
+* [`bifurcation/mint`](https://github.com/bifurcation/mint) ⭐ 230 | 🐛 53 | 🌐 Go | 📅 2023-12-18 — explicitly a learning-oriented minimal TLS 1.3 implementation; its own description warns that software engineering and compatibility are not its primary goals.
 * [Mimoo's CryptoBible TLS notes](https://github.com/mimoo/cryptobible/blob/master/protocols/tls.mediawiki) ⭐ 11 | 🐛 2 | 🌐 Shell | 📅 2019-09-26 — protocol-learning material; verify against the RFCs because cryptographic protocol explanations can age.
 
 ### Application security and operational reading
@@ -1653,7 +1851,7 @@ recommendation.
 | [Mozilla TLS Observatory](https://github.com/mozilla/tls-observatory) ⚠️ Archived                                                                                                                                                                   | **Archived on 1 December 2025.** Retained here only as historical source code; do not present it as a currently maintained Mozilla service or scanner.                                                                                        |
 | [Mozilla CipherScan](https://github.com/mozilla/cipherscan) ⭐ 1,994 \| 🐛 34 \| 🌐 Python \| 📅 2026-12-01                                                                                                                                          | Legacy wrapper around `openssl s_client`. Useful for understanding older cipher-order testing, but prefer `testssl.sh` or SSLyze for current TLS versions and workflows.                                                                      |
 | [GlobalSign certlint](https://github.com/globalsign/certlint) ⚠️ Archived                                                                                                                                                                           | Repository is archived; use ZLint for maintained certificate linting.                                                                                                                                                                         |
-| [Xeoncross/secureserver](https://github.com/Xeoncross/secureserver) ⭐ 134 \| 🐛 2 \| 🌐 Go \| 📅 2016-12-26                                                                                                                                         | Older Go HTTPS-server helper with historical hardening ideas. Its original guidance predates current Go TLS defaults and it lists graceful shutdown as unfinished; do not copy its TLS configuration as a modern baseline.                    |
+| [Xeoncross/secureserver](https://github.com/Xeoncross/secureserver) ⭐ 133 \| 🐛 2 \| 🌐 Go \| 📅 2016-12-26                                                                                                                                         | Older Go HTTPS-server helper with historical hardening ideas. Its original guidance predates current Go TLS defaults and it lists graceful shutdown as unfinished; do not copy its TLS configuration as a modern baseline.                    |
 | [BraceLab “Perfect SSL Labs Score with Go”](https://blog.bracelab.com/achieving-perfect-ssl-labs-score-with-go) and [`cipherli.st`](https://cipherli.st/)                                                                                           | Historical cipher-suite recipes. Their fixed cipher lists and score-driven approach are not suitable as modern Go defaults; see the TLS defaults section instead.                                                                             |
 | [Posener HTTP/2 article](https://posener.github.io/http2/)                                                                                                                                                                                          | Historical Go HTTP/2 explanation. Use current Go `net/http` docs and the Go release notes for current behavior.                                                                                                                               |
 | [CaptainCodeman ACME article](https://www.captaincodeman.com/2017/05/07/automatic-https-with-free-ssl-certificates-using-go-lets-encrypt)                                                                                                           | 2017 walkthrough; replaced by current ACME documentation, `autocert`, CertMagic and lego references.                                                                                                                                          |
@@ -1705,4 +1903,4 @@ CC0-1.0. Use anything here without attribution, See [LICENSE](LICENSE).
 
 ***
 
-> _Enhansomed by [enhansome](https://github.com/enhansome) on 2026-12-02._
+> _Enhansomed by [enhansome](https://github.com/enhansome) on 2027-01-02._
